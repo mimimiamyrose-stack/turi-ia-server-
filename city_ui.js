@@ -75,7 +75,7 @@ function drawMap(cv){const x=cv.getContext('2d'),W=cv.width,H=cv.height,S=C.S,z=
  x.fillStyle='#ffffff66';x.font='10px monospace';x.textAlign='left';x.fillText('Arraste · roda/pinça = zoom · N ↑',8,H-8)}
 /* ---------- menu flutuante ---------- */
 let fm=null,body=null,tabs={},cur='map',mapCv=null,mapT=0;
-const TABS=[['map','MAPA'],['mis','MISSÕES'],['skills','HABILIDADES'],['perf','PERFIL'],['snd','SOM']];
+const TABS=[['map','MAPA'],['mis','MISSÕES'],['skills','HABILIDADES'],['perf','PERFIL'],['snd','SOM'],['cfg','CONFIG']];
 C.fmenu=(mode,tab)=>{if(!fm)build();const open=fm.style.display=='flex',want=mode==2?!open:!!mode;if(tab)cur=tab;
  if(want){if(C.cin)return;C.endTalk&&C.endTalk();fm.style.display='flex';C.menuOpen=1;MV.x=P.x;MV.z=P.z;render();document.exitPointerLock&&document.exitPointerLock();SFX.click()}
  else if(open){fm.style.display='none';C.menuOpen=0;if(!touch&&on)try{const p=R.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}};
@@ -85,9 +85,9 @@ function build(){fm=mk('div','',document.body);fm.id='fm';fm.className='cui';con
  ['mousedown','touchstart','pointerdown','wheel'].forEach(ev=>fm.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
  addEventListener('keydown',e=>{if(e.code=='Escape'&&C.menuOpen){C.fmenu(0)}});
  setInterval(()=>{if(C.menuOpen&&cur=='map')drawMap(mapCv)},600)}
-function render(){for(const k in tabs)tabs[k].classList.toggle('on',k==cur);body.innerHTML='';mapCv=null;({map:rMap,mis:rMis,skills:rSk,perf:rPerf,snd:rSnd})[cur]()}
+function render(){for(const k in tabs)tabs[k].classList.toggle('on',k==cur);body.innerHTML='';mapCv=null;({map:rMap,mis:rMis,skills:rSk,perf:rPerf,snd:rSnd,cfg:rCfg})[cur]()}
 C.fmRefresh=()=>{if(C.menuOpen&&cur!='map')render()};
-function rMap(){body.style.padding='0';const cv=mk('canvas','width:100%;height:100%;display:block;touch-action:none;cursor:grab',body);mapCv=cv;const rz=()=>{cv.width=body.clientWidth;cv.height=body.clientHeight;drawMap(cv)};setTimeout(rz,0);
+function rMap(){body.style.padding='0';const cv=mk('canvas','position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab',body);mapCv=cv;const rz=()=>{cv.width=body.clientWidth;cv.height=body.clientHeight;drawMap(cv)};setTimeout(rz,0);
  const pts=new Map();let pd=0;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])};
  cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];pts.set(e.pointerId,n);if(pts.size==2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)MV.zoom=Math.max(.35,Math.min(4,MV.zoom*d/pd));pd=d}else{MV.x-=(n[0]-o[0])/MV.zoom;MV.z-=(n[1]-o[1])/MV.zoom}drawMap(cv)};
  const up=e=>{pts.delete(e.pointerId);pd=0};cv.onpointerup=up;cv.onpointercancel=up;cv.onwheel=e=>{e.preventDefault();MV.zoom=Math.max(.35,Math.min(4,MV.zoom*(e.deltaY<0?1.15:.87)));drawMap(cv)};
@@ -104,6 +104,14 @@ function rSk(){body.style.padding='12px';const S=C.S;mk('div','font-size:13px',b
 function rPerf(){body.style.padding='12px';const S=C.S,mins=Math.floor(S.played/60);const g=[['Nível',S.lvl],['Ato',S.act],['Drox',drox],['Robôs destruídos',kills],['Tempo de jogo',Math.floor(mins/60)+'h '+mins%60+'min'],['Classe',className(CLID)],['Cama de retorno',S.bed?S.bed.name:'—']];
  for(const[a,b]of g){const r=mk('div','',body);r.className='row';r.innerHTML='<span style="color:#7a9aa2">'+a+'</span><b>'+b+'</b>'}
  const r=mk('div','display:flex;flex-wrap:wrap;gap:8px;margin-top:12px',body);for(const[l,f]of[['SALVAR AGORA',()=>{C.save();C.toast('Jogo salvo','')}],['MENU PRINCIPAL',()=>{C.save();C.fmenu(0);openMenu()}],['VER CUTSCENES',()=>{C.fmenu(0);C.cutsMenu()}]]){const b=mk('button','',r,l);b.className='sm';b.onclick=f}}
+function rCfg(){body.style.padding='12px';const T_=!!touch,HID=['joySize','joySens','joyAlpha','joyFloat','joyRun','btnSize','btnAlpha'];
+ for(const[k,n,a,b,step,un]of CFGUI){
+  if(!n){if(k=='Controles'&&!T_){mk('h4','',body,'Controles')}else mk('h4','',body,k);continue}
+  if(!T_&&HID.includes(k))continue;
+  const row=mk('label','flex-wrap:wrap',body);row.className='row';mk('span','flex:1',row,n);
+  if(a===undefined){const c=mk('input','width:22px;height:22px',row);c.type='checkbox';c.checked=!!CFG[k];c.onchange=()=>{CFG[k]=c.checked?1:0;saveCfg();applyCfg()}}
+  else{const out=mk('output','color:#35e8ff',row,fmt(+CFG[k],un));const r=mk('input','width:100%',row);r.type='range';r.min=a;r.max=b;r.step=step;r.value=CFG[k];r.oninput=()=>{CFG[k]=+r.value;out.textContent=fmt(+r.value,un);saveCfg();applyCfg()}}}
+ const b=mk('button','margin-top:10px',body,'RESTAURAR PADRÃO');b.className='sm';b.type='button';b.onclick=()=>{CFG=fresh();saveCfg();applyCfg();render()}}
 function rSnd(){body.style.padding='12px';for(const[k,n]of[['m','Volume geral'],['mu','Música'],['sf','Efeitos'],['am','Ambiente']]){const r=mk('div','margin:10px 0',body,n);const i=mk('input','',r);i.type='range';i.min=0;i.max=1;i.step=.05;i.value=SFX.V[k];i.oninput=()=>SFX.setVol(k,+i.value)}
  const r=mk('label','display:flex;gap:10px;align-items:center;margin:14px 0;font-size:13px',body);const c=mk('input','',r);c.type='checkbox';c.checked=C.voiceOn;c.onchange=()=>{C.voiceOn=c.checked;try{localStorage.setItem('mega_voz',c.checked?1:0)}catch(e){}};mk('span','',r,'Vozes dos NPCs (síntese de fala do aparelho)');
  mk('div','font-size:11px;color:#6a8a92',body,'Sem voz instalada, os NPCs usam blips sonoros ao falar.')}

@@ -517,6 +517,8 @@ C.tick=(t,dt)=>{
     if(C.noRain&&C.rain){C.rain=0}
     if(C.unarmed&&inv.length>1){inv.shift();cur=0;C.unarmed=false;C.S.unarmed=0;document.body.classList.remove('unarmed')}
     if(C.unarmed&&CHR.WH)CHR.WH.visible=false;
+    /* v12: mãos vazias também esconde a arma em primeira pessoa (variável bare) */
+    if(typeof bare!='undefined'){if(C.unarmed){bare=1;C._hb=1}else if(C._hb){bare=0;C._hb=0}}
     arrowTick(t);edoors(dt);
     if(s&&s.s&&s.s.k=='walk'&&C.inside&&C.inside.lm=='hotel')Q.next(s.a);
     if(ROOM){

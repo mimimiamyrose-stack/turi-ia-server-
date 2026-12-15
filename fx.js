@@ -1,6 +1,6 @@
 /* MEGASTRUCTURE · FX leve: bloom + poças refletivas + sombras dinâmicas + trovões */
 (function(){
-const FX=window.MEGAFX={on:true,bloom:true,puddles:true,shadows:true,bshadows:!touch,far:true,storm:true,gov:true,lvl:0,err:[]};
+const FX=window.MEGAFX={on:true,bloom:true,puddles:true,shadows:true,bshadows:!touch,far:true,storm:true,gov:true,lvl:0,rs:1,err:[]};
 const toast=(a,b)=>{try{CITY.toast(a,b)}catch(e){}};const fail=(w,e)=>{console.error('MEGAFX '+w,e);FX.err.push(w+': '+(e&&e.message||e));toast('FX: '+w+' desativado',String(e&&e.message||e).slice(0,70))};
 const C=CITY,MOB=touch;
 const orig=R.render.bind(R);
@@ -12,7 +12,7 @@ let W=0,H_=0,rt0,rtH,b0,b1,c0,c1;
 const lin={minFilter:T.LinearFilter,magFilter:T.LinearFilter,format:T.RGBAFormat,depthBuffer:false,stencilBuffer:false};
 let msaa=!MOB&&R.capabilities.isWebGL2&&!!T.WebGLMultisampleRenderTarget;
 function mkRT(w,h){return new T.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),lin)}
-function sizeRTs(){const s=R.getDrawingBufferSize(new V2()),w=s.x,h=s.y;if(w===W&&h===H_&&rt0)return;W=w;H_=h;
+function sizeRTs(){const s=R.getDrawingBufferSize(new V2()),w=Math.max(2,Math.round(s.x*FX.rs)),h=Math.max(2,Math.round(s.y*FX.rs));if(w===W&&h===H_&&rt0)return;W=w;H_=h;
  [rt0,rtH,b0,b1,c0,c1].forEach(r=>r&&r.dispose());
  const o={minFilter:T.LinearFilter,magFilter:T.LinearFilter,format:T.RGBAFormat,depthBuffer:true,stencilBuffer:false};
  rt0=msaa?new T.WebGLMultisampleRenderTarget(w,h,o):new T.WebGLRenderTarget(w,h,o);
@@ -133,7 +133,7 @@ function farTick(dt){if(!FX.far||!C.ready){farG.visible=false;return}farG.visibl
 
 /* ---------- pré-shader + mipmaps/anisotropia ---------- */
 let warm=false,toasted=false;
-function mips(){try{const mx=Math.min(8,R.capabilities.getMaxAnisotropy()),M=C.mats(),seen=new Set(),ms=[...Object.values(M).flat().filter(m=>m&&m.isMaterial)];if(typeof PAL!=='undefined')ms.push(...PAL);
+function mips(){try{const mx=Math.min(MOB?2:8,R.capabilities.getMaxAnisotropy()),M=C.mats(),seen=new Set(),ms=[...Object.values(M).flat().filter(m=>m&&m.isMaterial)];if(typeof PAL!=='undefined')ms.push(...PAL);
  for(const m of ms)for(const k of['map','emissiveMap','bumpMap']){const t=m[k];if(t&&!seen.has(t)){seen.add(t);t.anisotropy=mx;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true}}}catch(e){fail('mipmaps',e)}}
 function warmup(){warm=true;mips();try{if(shOn)flagShadows();R.compile(sc,cam);
  for(const m of[mDown,mBright,mBlur,mComp]){fsMesh.material=m;R.compile(fsScene,fsCam)}R.compile(pscene,cam)}catch(e){fail('pré-shader',e)}}
@@ -161,7 +161,8 @@ function frame(s,c){
  const useSh=FX.shadows&&!lowQ;
  if(useSh!==shOn){try{if(useSh&&!dl.castShadow)initShadows();else{dl.castShadow=useSh;R.shadowMap.enabled=useSh;shOn=useSh}}catch(e){FX.shadows=false;fail('sombras',e)}}
  if(shOn)try{shT-=dt;if(shT<=0){shT=.4;flagShadows()}
-  cam.getWorldDirection(sv.fw=sv.fw||new T.Vector3());const tx=P.x+sv.fw.x*SH_R*.45,tz=P.z+sv.fw.z*SH_R*.45;dl.target.position.set(tx,0,tz);dl.target.updateMatrixWorld();dl.position.set(tx+L0.x*170,L0.y*170,tz+L0.z*170);shF++;if(!FX.bshadows||(shF&1)===0)R.shadowMap.needsUpdate=true}catch(e){FX.shadows=false;fail('sombras',e)}
+  cam.getWorldDirection(sv.fw=sv.fw||new T.Vector3());const tx=P.x+sv.fw.x*SH_R*.45,tz=P.z+sv.fw.z*SH_R*.45;dl.target.position.set(tx,0,tz);dl.target.updateMatrixWorld();dl.position.set(tx+L0.x*170,L0.y*170,tz+L0.z*170);shF++;{const mvd=Math.abs(tx-(sv.lx||0))+Math.abs(tz-(sv.lz||0))>.02;sv.lx=tx;sv.lz=tz;sv.still=mvd?0:(sv.still||0)+1;
+  if(sv.still>20){if((shF&3)===0)R.shadowMap.needsUpdate=true}else if(!FX.bshadows||(shF&1)===0)R.shadowMap.needsUpdate=true}}catch(e){FX.shadows=false;fail('sombras',e)}
  const Mm=C.mats&&C.mats();if(Mm&&Mm.ground){Mm.ground.roughness=.42-.24*wet;Mm.ground.color.setScalar(1-.22*wet)}
  const fl=flashNow()*(C.inside?.35:1);
  sceneLights(fl,true);

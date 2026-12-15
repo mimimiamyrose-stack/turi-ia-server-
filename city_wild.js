@@ -8,7 +8,7 @@ const ST=[0x3a3d44,0x2e3136,0x474a50,0x34373c,0x40434a],RU=[0x5a3a2a,0x4a3226,0x
 const T_GRAY=[2.6,2.6,2.6],T_NAVY=[.45,.95,2.5],T_TEAL=[.4,1.7,1.9],T_PURP=[1.6,.6,2.1];
 let TMAT=null;const tmats=M=>TMAT||(TMAT={metal:new T.MeshStandardMaterial({map:M.metal.map,vertexColors:true,roughness:.75,metalness:.12}),plain:new T.MeshStandardMaterial({map:M.plain.map,vertexColors:true,roughness:.85,metalness:.08})});
 C.wildMats=()=>tmats(C.mats());
-const wTheme=(cx,cz)=>{const q=C.RN(Math.floor((cx+60)/3),Math.floor((cz+60)/3),733)();return q<.34?null:q<.56?T_GRAY:q<.76?T_NAVY:q<.9?T_TEAL:T_PURP};
+const wTheme=(cx,cz)=>{const q=C.RN(Math.floor((cx+60)/3),Math.floor((cz+60)/3),733)();return q<.12?null:q<.64?T_GRAY:q<.8?T_NAVY:q<.92?T_TEAL:T_PURP};
 const tnt=(c,m)=>{const f=(v,k)=>Math.min(255,v*k|0);return f(c>>16&255,m[0])<<16|f(c>>8&255,m[1])<<8|f(c&255,m[2])};
 const SEC=['Poço','Nave','Dorsal','Câmara','Costela','Artéria','Abismo','Jazigo','Viga','Ducto'];
 
@@ -27,18 +27,21 @@ C.genWild=(cx,cy,cz)=>{
  const gl=(x,z,w,d)=>gate&&(Math.abs(cx)==R+1?Math.abs(z-22)<10+d/2:Math.abs(x-22)<10+w/2);
  /* BLAME: corredores gigantes contínuos (linhas/colunas inteiras), poços de escada que descem a outro andar */
  const CW=26,WT=2.4,LV=-36,ND=6,DR=6,rr=C.RN(cx,cz,777);
- const rowC=cz==0||C.RN(cz,0,902)()<.3,colC=cx==0||C.RN(0,cx,903)()<.3;
+ const rowC=false,colC=false;
  const WHr=34+(C.RN(cz,1,904)()*36|0),WHc=34+(C.RN(cx,2,905)()*36|0);
  const sh1=rr(),sx_=12+rr()*20,sz_=12+rr()*20;
- const SH=!gate&&sh1<.5,xc=colC?22:sx_,zc=rowC?22:sz_,hx0=xc-10,hx1=xc+10,hz0=zc-10,hz1=zc+10;
+ const SH=false&&sh1<.5,xc=colC?22:sx_,zc=rowC?22:sz_,hx0=xc-10,hx1=xc+10,hz0=zc-10,hz1=zc+10;
  const shaftHit=(x,z,w,d)=>SH&&Math.abs(x-xc)<12+w/2&&Math.abs(z-zc)<12+d/2;
  const corr=(x,z,w,d)=>(rowC&&Math.abs(z-22)<CW/2+WT+d/2+.5)||(colC&&Math.abs(x-22)<CW/2+WT+w/2+.5);
  /* BLAME+: grande escadaria (rua gigante que desce) e sala colossal — gerados em city_wild3.js */
  const GS=!gate&&!SH&&!rowC&&!colC&&C.wildGS?C.wildGS(cx,cz):null,HL=!gate&&!SH&&!rowC&&!colC&&!GS&&C.wildHall?C.wildHall(cx,cz):null;
+ const STX=!gate&&!SH&&!rowC&&!colC&&!GS&&!HL&&C.wildStruct?C.wildStruct(cx,cz):null;
+ const stHit=(x,z,w,d)=>STX&&x+w/2>STX.x0-2&&x-w/2<STX.x1+2&&z+d/2>STX.z0-2&&z-d/2<STX.z1+2;
  const gsHit=(x,z,w,d)=>GS&&x+w/2>GS.x0-3&&x-w/2<GS.x1+3&&z+d/2>GS.z0-3&&z-d/2<GS.z1+3;
- const lane=(x,z,w,d)=>gl(x,z,w,d)||corr(x,z,w,d)||shaftHit(x,z,w,d)||gsHit(x,z,w,d);
+ const lane=(x,z,w,d)=>gl(x,z,w,d)||corr(x,z,w,d)||shaftHit(x,z,w,d)||gsHit(x,z,w,d)||stHit(x,z,w,d);
  if(SH)solids.push([hx0-2,hz0-2,hx1+2,hz1+2]);
  if(GS)solids.push([GS.x0-2,GS.z0-2,GS.x1+2,GS.z1+2]);
+ if(STX)solids.push([STX.x0-2,STX.z0-2,STX.x1+2,STX.z1+2]);
  /* chão */
   {const gcol=tn(0x25272b),gq=(x0,z0,x1,z1)=>{if(x1-x0<.01||z1-z0<.01)return;B.quad(M.ground,[x0,0,z1],[x1,0,z1],[x1,0,z0],[x0,0,z0],gcol,[x0/6,z1/6,x1/6,z1/6,x1/6,z0/6,x0/6,z0/6]);c.bx.push({x0:ox+x0,x1:ox+x1,y0:-4,y1:0,z0:oz+z0,z1:oz+z1})};
   if(SH){gq(0,0,CS,hz0);gq(0,hz1,CS,CS);gq(0,hz0,hx0,hz1);gq(hx1,hz0,CS,hz1)}else if(GS){gq(0,0,CS,GS.z0);gq(0,GS.z1,CS,CS);gq(0,GS.z0,GS.x0,GS.z1);gq(GS.x1,GS.z0,CS,GS.z1)}else gq(0,0,CS,CS)}
@@ -52,12 +55,12 @@ C.genWild=(cx,cy,cz)=>{
   if(r()<.5)for(let k=0;k<3;k++)cyl(x+rnd(r,-w/2,w/2),z+d/2+.5,rnd(r,.3,.7),h*rnd(r,.4,1))}
  function cyl(x,z,rad,h){B.cyl(mp(M.metal),x,0,z,rad,h,6,tn(pk(r,RU)),{ao:.8});if(!lane(x,z,1,1))c.bx.push({x0:ox+x-rad,x1:ox+x+rad,y0:0,y1:h,z0:oz+z-rad,z1:oz+z+rad})}
  /* vigas e dutos horizontais */
- const nb=mob?1:1+(r()*3|0);
+ const nb=STX?0:(mob?1:1+(r()*3|0));
  for(let i=0;i<nb;i++){const y=rnd(r,7,70),t=rnd(r,1.2,3.4),alongX=r()<.5,col=pk(r,r()<.5?RU:ST),p=rnd(r,4,40);
   if(alongX){box(M.metal,22,y,p,CS,t,t,col,1);for(let k=3;k<CS;k+=9)box(M.metal,k,y-.2,p,.8,t+.4,t+.4,0x23252a,0)}
   else{box(M.metal,p,y,22,t,t,CS,col,1);for(let k=3;k<CS;k+=9)box(M.metal,p,y-.2,k,t+.4,t+.4,.8,0x23252a,0)}}
  /* passarela com escada */
- if(r()<.65){const H=r()<.6?4.2:8.4,len=rnd(r,16,28),wd=rnd(r,4,6),x=rnd(r,len/2+2,CS-len/2-2),z=rnd(r,wd/2+2,CS-wd/2-2);
+ if(false&&r()<.65){const H=r()<.6?4.2:8.4,len=rnd(r,16,28),wd=rnd(r,4,6),x=rnd(r,len/2+2,CS-len/2-2),z=rnd(r,wd/2+2,CS-wd/2-2);
   if(!lane(x,z,len,wd)){box(M.metal,x,H-.35,z,len,.35,wd,0x4a4d54,1);
    for(const s of[-1,1]){box(M.metal,x,H,z+s*(wd/2-.1),len,1.1,.12,0x2a2c30,1,{ao:1})}
    for(let k=-len/2;k<=len/2;k+=4)box(M.metal,x+k,0,z,.5,H-.35,.5,0x2a2c30,0);
@@ -82,24 +85,6 @@ C.genWild=(cx,cy,cz)=>{
  const lb=(mt,x,y,z,w,h,d,col,sol,o)=>{B.box(mp(mt),x,y,z,w,h,d,tn(col),o);if(sol)c.bx.push({x0:ox+x-w/2,x1:ox+x+w/2,y0:y,y1:y+h,z0:oz+z-d/2,z1:oz+z+d/2})};
  const upq=(x0,z0,x1,z1,y,col)=>B.quad(M.glow,[x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],col);
  const GLc=[0xff3a2f,0xffb22e,0x35e8ff,0x7dff6a];
- /* andar inferior: piso gigante, colunas que seguram a cidade-teto, divisórias com portas, dutos e luzes */
- lb(M.plain,22,LV-.6,22,CS,.6,CS,0x24262b,1);
- for(let i=0;i<3;i++){const sz=3+rr()*3,x=4+rr()*36,z=4+rr()*36;if(SH&&Math.abs(x-xc)<13+sz/2&&Math.abs(z-zc)<13+sz/2)continue;lb(M.plain,x,LV,z,sz,-4-LV,sz,0x34373c,1)}
- if(rr()<.6){const ax=rr()<.5,pp=8+rr()*28,g=14+rr()*16;let q=pp;if(SH&&Math.abs(pp-(ax?zc:xc))<14)q=pp<(ax?zc:xc)?(ax?zc:xc)-15:(ax?zc:xc)+15;
-  if(q>3&&q<41){for(const[a,b]of[[2,g-4],[g+4,42]]){const L=b-a,m=(a+b)/2;if(ax)lb(M.plain,m,LV,q,L,22,2.4,0x2c2f35,1);else lb(M.plain,q,LV,m,2.4,22,L,0x2c2f35,1)}}}
- for(let i=0;i<2;i++){const y=LV+8+rr()*20,p=6+rr()*32;if(rr()<.5)lb(M.metal,22,y,p,CS,1.8,1.8,pk(rr,RU),0);else lb(M.metal,p,y,22,1.8,1.8,CS,pk(rr,RU),0)}
- for(let i=0;i<7;i++){const x=3+rr()*38,z=3+rr()*38;glow(x,-5.6,z,1.8,.4,1.8,pk(rr,GLc),i<2?9:0)}
- for(let i=0;i<3;i++){const z=4+rr()*36,col=pk(rr,[0x35e8ff,0xffb22e,0x7dff6a]);upq(4,z-.15,40,z+.15,LV+.03,col)}
- /* corredores gigantes */
- const cwall=(alongX,H)=>{const cen=22,zs=[cen-CW/2-WT/2,cen+CW/2+WT/2],gap=[cen-CW/2-WT,cen+CW/2+WT],cross=alongX?colC:rowC;
-  for(const w0 of zs){const segs=cross?[[0,gap[0]],[gap[1],CS]]:[[0,CS]];for(const[a,b]of segs){const L=b-a,m=(a+b)/2;if(L<.5)continue;if(alongX)lb(M.plain,m,0,w0,L,H,WT,0x2e3136,1);else lb(M.plain,w0,0,m,WT,H,L,0x2e3136,1)}
-   const inn=w0<cen?w0+WT/2+.7:w0-WT/2-.7;
-   for(let k=5.5;k<CS;k+=11){if(cross&&k>gap[0]-1&&k<gap[1]+1)continue;if(alongX){lb(M.plain,k,0,inn,1.3,H-2,1.4,0x23252a,0);if(((k/11)|0)%2==0)glow(k,1.1,inn+(w0<cen?.8:-.8),.3,3,.3,pk(rr,GLc),0)}else{lb(M.plain,inn,0,k,1.4,H-2,1.3,0x23252a,0);if(((k/11)|0)%2==0)glow(inn+(w0<cen?.8:-.8),1.1,k,.3,3,.3,pk(rr,GLc),0)}}}
-  for(let k=11;k<CS;k+=22){if(cross&&k>gap[0]-2&&k<gap[1]+2)continue;if(alongX)lb(M.metal,k,H-3,cen,1.6,1.6,CW+2*WT,0x2a2c30,0);else lb(M.metal,cen,H-3,k,CW+2*WT,1.6,1.6,0x2a2c30,0)}
-  for(const o of[-8,8]){if(alongX)lb(M.metal,22,H-9,cen+o,CS,2.2,2.2,0x34373c,0);else lb(M.metal,cen+o,H-9,22,2.2,2.2,CS,0x34373c,0)}
-  for(let k=3;k<CS;k+=6){if(cross&&k>gap[0]-3&&k<gap[1]+1)continue;if(alongX)upq(k,cen-.15,k+2.5,cen+.15,.05,0x6a5a22);else upq(cen-.15,k,cen+.15,k+2.5,.05,0x6a5a22)}};
- if(rowC)cwall(true,WHr);
- if(colC)cwall(false,WHc);
  /* poço de escadas: lances em zigue-zague descendo ND andares */
  if(SH){
   lb(M.plain,xc,LV,hz0-.6,20+2.4,-LV,1.2,0x2a2c31,1);lb(M.plain,xc,LV,hz1+.6,20+2.4,-LV,1.2,0x2a2c31,1);

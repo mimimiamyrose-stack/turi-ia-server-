@@ -6,17 +6,24 @@ const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],now=(
 function init(){
  if(A){if(A.state=='suspended')A.resume();return A}
  try{A=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}
- comp=A.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;comp.attack.value=.004;comp.release.value=.25;
- M=A.createGain();M.gain.value=V.m;M.connect(comp);comp.connect(A.destination);
+ /* cadeia de saída anti-estouro: ganho de folga -> filtro de graves -> compressor/limitador -> saturação suave -> filtro de agudos */
+ comp=A.createDynamicsCompressor();comp.threshold.value=-26;comp.knee.value=24;comp.ratio.value=10;comp.attack.value=.002;comp.release.value=.2;
+ M=A.createGain();M.gain.value=V.m;
+ const trim=A.createGain();trim.gain.value=.42;
+ const hpf=A.createBiquadFilter();hpf.type='highpass';hpf.frequency.value=30;hpf.Q.value=.5;
+ const lpf=A.createBiquadFilter();lpf.type='lowpass';lpf.frequency.value=13500;lpf.Q.value=.5;
+ const ws=A.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(x*1.15)/Math.tanh(1.15)}ws.curve=cv;ws.oversample='4x';
+ const post=A.createGain();post.gain.value=.85;
+ M.connect(trim);trim.connect(hpf);hpf.connect(comp);comp.connect(ws);ws.connect(lpf);lpf.connect(post);post.connect(A.destination);
  bSfx=A.createGain();bAmb=A.createGain();bMus=A.createGain();bVoc=A.createGain();
  bSfx.gain.value=V.sf;bAmb.gain.value=V.am;bMus.gain.value=V.mu;bVoc.gain.value=1;
- rev=A.createConvolver();rev.buffer=ir(2.6,2.4);revG=A.createGain();revG.gain.value=.35;rev.connect(revG);revG.connect(M);
+ rev=A.createConvolver();rev.buffer=ir(2.6,2.4);revG=A.createGain();revG.gain.value=.22;rev.connect(revG);revG.connect(M);
  for(const b of[bSfx,bAmb,bMus,bVoc]){b.connect(M);const s=A.createGain();s.gain.value=b==bMus?.5:b==bAmb?.25:.28;b.connect(s);s.connect(rev)}
  ready=1;ambStart();return A}
 function ir(sec,dec){const n=A.sampleRate*sec|0,b=A.createBuffer(2,n,A.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){const k=Math.pow(1-i/n,dec);l+=((Math.random()*2-1)-l)*.55;d[i]=l*k}}return b}
 function noise(kind){if(NB_[kind])return NB_[kind];const n=A.sampleRate*3|0,b=A.createBuffer(1,n,A.sampleRate),d=b.getChannelData(0);let l=0,b0=0,b1=0,b2=0;
- for(let i=0;i<n;i++){const w=Math.random()*2-1;if(kind=='w')d[i]=w;else if(kind=='b'){l=(l+.02*w)/1.02;d[i]=l*3.5}else{b0=.99765*b0+w*.099;b1=.963*b1+w*.2965;b2=.57*b2+w*1.05;d[i]=(b0+b1+b2+w*.18)*.17}}return NB_[kind]=b}
-function src(kind,loop){const s=A.createBufferSource();s.buffer=noise(kind);s.loop=!!loop;if(loop)s.loopStart=Math.random()*1.5;return s}
+ for(let i=0;i<n;i++){const w=Math.random()*2-1;if(kind=='w'){l=l*.35+w*.65;d[i]=l*.9}else if(kind=='b'){l=(l+.02*w)/1.02;d[i]=l*3.5}else{b0=.99765*b0+w*.099;b1=.963*b1+w*.2965;b2=.57*b2+w*1.05;d[i]=(b0+b1+b2+w*.18)*.17}}{const m=A.sampleRate*.35|0;for(let i=0;i<m;i++){const w=i/m;d[n-m+i]=d[n-m+i]*(1-w)+d[i]*w}let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(pk>.9)for(let i=0;i<n;i++)d[i]*=.9/pk;b._le=(n-m)/A.sampleRate}return NB_[kind]=b}
+function src(kind,loop){const s=A.createBufferSource();s.buffer=noise(kind);s.loop=!!loop;if(loop){s.loopStart=0;s.loopEnd=s.buffer._le||s.buffer.duration}return s}
 function out(bus,g,pan,wet){let n=g;if(pan&&A.createStereoPanner){const p=A.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));n.connect(p);n=p}n.connect(bus||bSfx);return n}
 function env(g,t,v,a,d,s,r){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),t+a);g.gain.exponentialRampToValueAtTime(Math.max(.0002,v*s),t+a+d);if(r)g.gain.exponentialRampToValueAtTime(.0001,t+a+d+r)}
 /* tom */
@@ -96,13 +103,13 @@ function ambStart(){
  const g=A.createGain();g.gain.value=0;g.connect(bAmb);const lowp=A.createBiquadFilter();lowp.type='lowpass';lowp.frequency.value=18000;lowp.connect(g);
  const L={};
  const mk=(k,type,f,q,gain,loop)=>{const s=src(k,1),fl=A.createBiquadFilter(),gg=A.createGain();fl.type=type;fl.frequency.value=f;fl.Q.value=q;gg.gain.value=gain;s.connect(fl);fl.connect(gg);gg.connect(lowp);s.start(0,Math.random()*2);return{s,fl,g:gg}};
- L.rain=mk('p','bandpass',3200,.35,.18);L.rain2=mk('w','highpass',6500,.5,.04);L.wind=mk('b','lowpass',160,.7,.45);L.hum=mk('b','lowpass',80,.9,.5);L.city=mk('p','bandpass',420,.4,.07);
+ L.rain=mk('p','bandpass',2600,.3,.1);L.rain2=mk('w','highpass',7000,.4,.012);L.wind=mk('b','lowpass',160,.7,.45);L.hum=mk('b','lowpass',80,.9,.5);L.city=mk('p','bandpass',420,.4,.07);
  const d1=A.createOscillator(),d2=A.createOscillator(),df=A.createBiquadFilter(),dg=A.createGain(),lfo=A.createOscillator(),lg=A.createGain();d1.type=d2.type='sawtooth';d1.frequency.value=41.2;d2.frequency.value=41.6;df.type='lowpass';df.frequency.value=140;dg.gain.value=.07;lfo.frequency.value=.07;lg.gain.value=60;lfo.connect(lg);lg.connect(df.frequency);d1.connect(df);d2.connect(df);df.connect(dg);dg.connect(lowp);d1.start();d2.start();lfo.start();L.drone={g:dg};
  const fl=A.createOscillator(),fg=A.createGain();fl.type='sine';fl.frequency.value=100;fg.gain.value=0;fl.connect(fg);fg.connect(lowp);fl.start();L.fluo={g:fg};
  amb={g,lowp,L};g.gain.setTargetAtTime(1,now(),3);ambT=now()+3}
 function setZone(z,interior,rain){zone=z;inter=interior?1:0;ownRain=rain==null?1:rain}
 function ambUpdate(dt,o){if(!ready||!amb)return;const t=now(),L=amb.L,r=inter?0:ownRain*rainI,Z={street:{c:.07,w:.45},market:{c:.2,w:.3},slum:{c:.1,w:.55},industrial:{c:.1,w:.5},temple:{c:.05,w:.35},plaza:{c:.09,w:.4},ruins:{c:.03,w:.7}}[zone]||{c:.07,w:.4};
- L.rain.g.gain.setTargetAtTime(.2*r,t,.8);L.rain2.g.gain.setTargetAtTime(.05*r,t,.8);L.wind.g.gain.setTargetAtTime(inter?.06:Z.w,t,1.2);L.city.g.gain.setTargetAtTime(inter?.012:Z.c,t,1.2);L.hum.g.gain.setTargetAtTime(inter?.25:.5,t,1.5);L.fluo.g.gain.setTargetAtTime(inter?.012:0,t,1);
+ L.rain.g.gain.setTargetAtTime(.11*r,t,1.2);L.rain2.g.gain.setTargetAtTime(.02*r,t,1.2);L.wind.g.gain.setTargetAtTime(inter?.06:Z.w,t,1.2);L.city.g.gain.setTargetAtTime(inter?.012:Z.c,t,1.2);L.hum.g.gain.setTargetAtTime(inter?.25:.5,t,1.5);L.fluo.g.gain.setTargetAtTime(inter?.012:0,t,1);
  amb.lowp.frequency.setTargetAtTime(inter?2200:18000,t,.6);
  if(t>ambT){ambT=t+rnd(2.5,8)*(inter?1.4:1);oneShot(o||{})}}
 function oneShot(o){const pan=rnd(-1,1),far=(v)=>v*rnd(.5,1),k=Math.random();
